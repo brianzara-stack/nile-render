@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
 """Upload clips rendered by clip-robot (DRY_RUN + RESULTS_FILE) to The Nile through its
-vj-upload edge function, then record them. Needs env VJ_TOKEN.
+vj-upload edge function, then record them. Auth: inside GitHub Actions (with
+id-token: write) a fresh OIDC token per request; otherwise env VJ_TOKEN.
 usage: vj_upload.py results.json <status>"""
 import json, os, re, subprocess, sys
 FN = os.environ.get("VJ_URL", "https://xrejvtgnbalplueskgij.supabase.co/functions/v1/vj-upload")
-TOK = os.environ["VJ_TOKEN"]
+import urllib.request
+
+def auth_header():
+    u, t = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    if u and t:
+        req = urllib.request.Request(u + "&audience=nile-vj", headers={"Authorization": f"bearer {t}"})
+        return "x-gh-oidc: " + json.load(urllib.request.urlopen(req))["value"]
+    return "x-vj-token: " + os.environ["VJ_TOKEN"]
 slug = lambda s: re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", str(s).lower()))[:60]
 key = lambda i: re.sub(r"[^A-Za-z0-9_-]", "-", str(i))
 
 def curl(*a):
-    out = subprocess.run(["curl", "-sS", "--max-time", "600", "-H", f"x-vj-token: {TOK}", *a, "-w", "\n%{http_code}"],
+    out = subprocess.run(["curl", "-sS", "--max-time", "600", "-H", auth_header(), *a, "-w", "\n%{http_code}"],
                          capture_output=True, text=True)
     body, code = out.stdout.rsplit("\n", 1)
     if code != "200":
