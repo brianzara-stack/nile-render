@@ -1,0 +1,6 @@
+node_modules/
+video/out/
+video/public/jobs/
+*.mp4
+*.m4a
+*.mp3

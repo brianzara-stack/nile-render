@@ -1,0 +1,59 @@
+name: Render video clips
+# Free on a public repo. Footage and jobs are committed only as AES-256 ciphertext
+# (batches/<name>/*.enc) and decrypted here with the FOOTAGE_KEY secret; finished
+# clips go straight to The Nile's storage through the vj-upload function (VJ_TOKEN
+# secret). Nothing rendered is kept in this repo or in artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: "batch folder under batches/"
+        required: true
+      record_status:
+        description: "status for recorded clips: rendered (posts automatically) or drafted (held)"
+        default: drafted
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: render-${{ github.event.inputs.batch }}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decrypt the batch
+        env:
+          FOOTAGE_KEY: ${{ secrets.FOOTAGE_KEY }}
+          BATCH: ${{ github.event.inputs.batch }}
+        run: |
+          set -euo pipefail
+          [[ "$BATCH" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "bad batch name"; exit 1; }
+          dst="/tmp/vj/batches/$BATCH"; mkdir -p "$dst"
+          for f in "batches/$BATCH"/*.enc; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:FOOTAGE_KEY -in "$f" -out "$dst/$(basename "${f%.enc}")"
+          done
+          ls -la "$dst" | sed -E 's/ +/ /g' | cut -d' ' -f5,9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: video/package-lock.json
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji python3-numpy
+      - working-directory: video
+        run: npm ci --no-audit --no-fund
+      - name: Render
+        env:
+          DRY_RUN: "1"
+          COVER_ART: "0"
+          MAX_JOBS: "30"
+          JOBS_FILE: /tmp/vj/batches/${{ github.event.inputs.batch }}/jobs.json
+          RESULTS_FILE: /tmp/vj/results.json
+        run: |
+          mkdir -p video/out
+          node scripts/clip-robot.mjs 2>&1 | grep -vE "^\s+at " | tee /tmp/vj/render.log
+      - name: Upload and record
+        env:
+          VJ_TOKEN: ${{ secrets.VJ_TOKEN }}
+        run: python3 scripts/vj_upload.py /tmp/vj/results.json "${{ github.event.inputs.record_status }}"

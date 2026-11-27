@@ -1,0 +1,7 @@
+node_modules/
+out/
+# Clip audio and headshots belong to publishers: fetched at render time, never committed.
+public/*.mp3
+public/*.m4a
+public/*.wav
+public/jobs/
