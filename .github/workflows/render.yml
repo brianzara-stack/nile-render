@@ -57,6 +57,7 @@ jobs:
           JOBS_FILE: /tmp/vj/batches/${{ github.event.inputs.batch }}/jobs.json
           RESULTS_FILE: /tmp/vj/results.json
         run: |
+          set -o pipefail
           mkdir -p video/out
           node scripts/clip-robot.mjs 2>&1 | grep -vE "^\s+at " | tee /tmp/vj/render.log
       - name: Upload and record
