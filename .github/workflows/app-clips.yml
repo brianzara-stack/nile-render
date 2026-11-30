@@ -1,0 +1,64 @@
+name: App clips
+# Moved from the private app repo on 2026-11-30 so it runs on GitHub's free public-repo runners.
+# Needs the repo secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (secrets are never shown in logs
+# and are not given to pull requests from forks). Skips itself until they exist.
+
+# Clips-tab-only clips from the top 100 ranked podcasts (scripts/app-clips.mjs).
+# Keeps the app-only shows in step with the chart, then adds the best new
+# Particle clips of each show's newest episode straight to the Clips tab.
+# Nothing here renders video or posts to social.
+
+on:
+  schedule:
+    - cron: "19 13 * * *"   # morning episodes
+    - cron: "52 1 * * *"    # evening episodes
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Max clips to add this run (1-500)
+        required: false
+        default: "150"
+      dry_run:
+        description: List what would be added without writing anything
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: app-clips
+  cancel-in-progress: false
+
+jobs:
+  secrets-check:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.c.outputs.ok }}
+    steps:
+      - id: c
+        env:
+          K: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: if [ -n "$K" ]; then echo ok=true >> "$GITHUB_OUTPUT"; else echo "::warning::Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Settings > Secrets and variables > Actions"; echo ok=false >> "$GITHUB_OUTPUT"; fi
+
+  clips:
+    needs: secrets-check
+    if: needs.secrets-check.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Add clips
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node scripts/app-clips.mjs \
+            --limit "${{ github.event.inputs.limit || '150' }}" \
+            ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}

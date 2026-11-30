@@ -1,0 +1,111 @@
+name: Clip finder
+# Moved from the private app repo on 2026-11-30 so it runs on GitHub's free public-repo runners.
+# Needs the repo secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (secrets are never shown in logs
+# and are not given to pull requests from forks). Skips itself until they exist.
+
+# Our own clips, without Particle: for every watchlist show with own_clips on,
+# download the newest episode, transcribe it with Whisper on this runner, ask
+# Claude (via the clip-finder edge function) for the best moments, cut them,
+# then render them with the same Remotion template as the clip robot.
+#
+# Rendered clips land in social_clips with status 'review' — the daily TikTok
+# posting run only takes 'rendered', so nothing here reaches TikTok until a
+# person flips a row to 'rendered'.
+
+on:
+  schedule:
+    - cron: "23 11 * * *"   # 04:23 PDT / 03:23 PST, ahead of the clip robot
+  workflow_dispatch:
+    inputs:
+      max_episodes:
+        description: "Max episodes to transcribe this run"
+        default: "2"
+      episode_id:
+        description: "Optional: one public.clips id to process (even if done before)"
+        default: ""
+      find_model:
+        description: "Whisper model for the whole episode"
+        default: "base.en"
+      caption_model:
+        description: "Whisper model for each cut clip's captions"
+        default: "medium.en"
+
+concurrency:
+  group: clip-finder
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  secrets-check:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.c.outputs.ok }}
+    steps:
+      - id: c
+        env:
+          K: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: if [ -n "$K" ]; then echo ok=true >> "$GITHUB_OUTPUT"; else echo "::warning::Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Settings > Secrets and variables > Actions"; echo ok=false >> "$GITHUB_OUTPUT"; fi
+
+  find:
+    needs: secrets-check
+    if: needs.secrets-check.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install ffmpeg and faster-whisper
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install --quiet faster-whisper==1.2.1
+
+      - name: Cache Whisper models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-${{ github.event.inputs.find_model || 'base.en' }}-${{ github.event.inputs.caption_model || 'medium.en' }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: video/package-lock.json
+
+      - name: Find and cut clips
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MAX_EPISODES: ${{ github.event.inputs.max_episodes || '2' }}
+          EPISODE_ID: ${{ github.event.inputs.episode_id || '' }}
+          FIND_MODEL: ${{ github.event.inputs.find_model || 'base.en' }}
+          CAPTION_MODEL: ${{ github.event.inputs.caption_model || 'medium.en' }}
+          WORK_DIR: ${{ runner.temp }}/clip-finder
+        run: node scripts/clip-finder.mjs
+
+      - name: Install video dependencies
+        working-directory: video
+        run: npm ci --no-audit --no-fund
+
+      - name: Render found clips
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SOURCE: nile
+          MAX_JOBS: "8"
+        run: node scripts/clip-robot.mjs
+
+      - name: Keep the videos for a week
+        if: always()
+        continue-on-error: true   # artifact storage quota must not fail the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: own-clip-videos
+          path: video/out/*.mp4
+          retention-days: 7
+          if-no-files-found: ignore

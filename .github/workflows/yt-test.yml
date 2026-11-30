@@ -1,0 +1,27 @@
+name: YouTube download test
+# Checks whether GitHub's runners can fetch a short YouTube section, so clip footage could be
+# downloaded here instead of on Brian's Mac. Downloads a few seconds, prints the result, keeps nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      video:
+        description: YouTube video id
+        default: Anlh9h-W7H0
+      start:
+        default: "300"
+      end:
+        default: "306"
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: |
+          curl -fsSL -o yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux && chmod +x yt-dlp
+          V='${{ github.event.inputs.video }}'; [[ "$V" =~ ^[A-Za-z0-9_-]{11}$ ]] || exit 1
+          ./yt-dlp -f "bv*[height<=1440]+ba/b" --download-sections "*${{ github.event.inputs.start }}-${{ github.event.inputs.end }}" \
+            --force-keyframes-at-cuts --merge-output-format mp4 -o /tmp/t.mp4 "https://www.youtube.com/watch?v=$V" 2>&1 | tail -15 || true
+          if [ -s /tmp/t.mp4 ]; then ffprobe -v error -show_entries stream=codec_type,width,height -show_entries format=duration -of compact /tmp/t.mp4; echo "RESULT: OK"; else echo "RESULT: BLOCKED"; fi

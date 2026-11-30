@@ -1,0 +1,150 @@
+name: Clip robot
+# Moved from the private app repo on 2026-11-30 so it runs on GitHub's free public-repo runners.
+# Needs the repo secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (secrets are never shown in logs
+# and are not given to pull requests from forks). Skips itself until they exist.
+
+# Renders the day's best Particle clips for every show on social_watchlist as
+# branded 9:16 videos and uploads them to the public `social-clips` bucket.
+# It never posts itself: a separate scheduled task picks up `rendered` clips and
+# schedules them to TikTok / Instagram / Facebook via Metricool automatically
+# (no approval step). See docs/clip-pipeline.md.
+
+on:
+  schedule:
+    # GitHub sometimes delays or drops scheduled runs (it skipped both slots on
+    # 2026-10-27), so there are several; the backups render only if nothing
+    # succeeded earlier the same day.
+    - cron: "7 14 * * *"    # 07:07 PDT / 06:07 PST (main run)
+    - cron: "41 14 * * *"   # backups: each skips if a run already succeeded today
+    - cron: "23 15 * * *"
+    - cron: "13 16 * * *"
+    - cron: "47 17 * * *"
+  workflow_dispatch:
+    inputs:
+      max_jobs:
+        description: "Max clips to render this run"
+        default: "3"
+      clip_ids:
+        description: "Optional: comma-separated Particle clip ids to re-render instead of finding new ones"
+        default: ""
+      covers_only:
+        description: "Preview: render only the covers for clip_ids and push them to the cover-previews branch"
+        default: "0"
+      preview:
+        description: "Preview: render full videos for clip_ids without uploading; push them to cover-previews"
+        default: "0"
+      variant:
+        description: "Force a format: A (waveform card), B (cinematic poster), C (read-along script), D (emoji pop), E (script with a hook cold open); V comes only from scripts/video-feeds.json; empty = split by clip id"
+        default: ""
+      cover_art:
+        description: "AI cover art: 1 (reuse existing), force (regenerate) or 0 (off)"
+        default: "1"
+      show_id:
+        description: "Only this show's clips (Particle podcast id); empty = all shows"
+        default: ""
+
+concurrency:
+  group: clip-robot
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  secrets-check:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.c.outputs.ok }}
+    steps:
+      - id: c
+        env:
+          K: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: if [ -n "$K" ]; then echo ok=true >> "$GITHUB_OUTPUT"; else echo "::warning::Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in Settings > Secrets and variables > Actions"; echo ok=false >> "$GITHUB_OUTPUT"; fi
+
+  check:
+    needs: secrets-check
+    if: needs.secrets-check.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.today.outputs.skip }}
+    steps:
+      - id: today
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Backup slots check; the main slot and manual runs always render.
+          if [ "${{ github.event_name }}" != "schedule" ] || [ "${{ github.event.schedule }}" = "7 14 * * *" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          today=$(date -u +%Y-%m-%d)
+          done=$(gh api "repos/${{ github.repository }}/actions/workflows/clip-robot.yml/runs?created=$today&status=success&per_page=20" \
+            --jq "[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length")
+          echo "Successful Clip robot runs today: $done"
+          if [ "$done" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+
+  render:
+    needs: check
+    if: needs.check.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: video/package-lock.json
+
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji python3-numpy
+
+      - name: Install video dependencies
+        working-directory: video
+        run: npm ci --no-audit --no-fund
+
+      - name: Fetch the official App Store badge
+        run: |
+          f=video/public/app-store-badge.svg
+          [ -s "$f" ] || curl -fsSL --max-time 30 -o "$f" "https://developer.apple.com/assets/elements/badges/download-on-the-app-store.svg" || echo "App Store badge download failed"
+          head -c 120 "$f" || true
+
+      - name: Render clips
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MAX_JOBS: ${{ github.event.inputs.max_jobs || '3' }}
+          CLIP_IDS: ${{ github.event.inputs.clip_ids || '' }}
+          COVERS_ONLY: ${{ github.event.inputs.covers_only || '0' }}
+          COVER_ART: ${{ github.event.inputs.cover_art || '1' }}
+          PREVIEW: ${{ github.event.inputs.preview || '0' }}
+          VARIANT: ${{ github.event.inputs.variant || '' }}
+          SHOW_ID: ${{ github.event.inputs.show_id || '' }}
+        run: |
+          set -o pipefail
+          mkdir -p video/out
+          node scripts/clip-robot.mjs 2>&1 | tee video/out/run.log
+
+      - name: Push cover previews
+        if: github.event.inputs.covers_only == '1' || github.event.inputs.preview == '1'
+        run: |
+          mkdir -p /tmp/previews && (cp video/out/*-cover.jpg /tmp/previews/ 2>/dev/null || true) && (cp video/out/*.mp4 /tmp/previews/ 2>/dev/null || true) && cp video/out/run.log /tmp/previews/ && (cp video/public/app-store-badge.svg /tmp/previews/ 2>/dev/null || true)
+          cd /tmp/previews
+          git init -q -b cover-previews
+          git -c user.name="clip-robot" -c user.email="clip-robot@users.noreply.github.com" add -A
+          git -c user.name="clip-robot" -c user.email="clip-robot@users.noreply.github.com" commit -q -m "Cover previews ${{ github.run_id }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" cover-previews
+
+      # A spare copy only (the videos already live in Supabase storage). Never fails
+      # the run: a full artifact quota on Nov 6 marked good runs as failed, which
+      # set off the backup schedules again and bumped queued renders.
+      - name: Keep the videos for two days
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: clip-videos
+          path: video/out/*.mp4
+          retention-days: 2
+          if-no-files-found: ignore
