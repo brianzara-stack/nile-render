@@ -3,7 +3,7 @@ name: Render video clips
 # (batches/<name>/*.enc). The run proves who it is to The Nile's vj-upload function with
 # GitHub's OIDC token (only workflow_dispatch runs of this repo's main branch are
 # accepted), which hands back the decryption key and takes the finished clips.
-# No stored secrets; nothing rendered is kept in this repo. covers_preview=yes keeps only the cover stills as a 3-day artifact.
+# No stored secrets; nothing rendered is kept in this repo. covers_preview=yes pushes only the cover stills to a cover-previews-<batch> branch.
 on:
   workflow_dispatch:
     inputs:
@@ -19,7 +19,7 @@ on:
         default: "no"
         required: false
 permissions:
-  contents: read
+  contents: write  # only used by covers_preview to push the cover stills to a cover-previews-* branch
   id-token: write
 concurrency:
   group: render-${{ github.event.inputs.batch }}
@@ -67,11 +67,15 @@ jobs:
           node scripts/clip-robot.mjs 2>&1 | grep -vE "^\s+at " | tee /tmp/vj/render.log
       - name: Keep cover previews
         if: github.event.inputs.covers_preview == 'yes'
-        uses: actions/upload-artifact@v4
-        with:
-          name: cover-previews
-          path: video/out/*-cover.jpg
-          retention-days: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p /tmp/prev && cp video/out/*-cover.jpg /tmp/prev/
+          cd /tmp/prev && git init -q && git checkout -q -b cover-previews
+          git -c user.name=nile-render -c user.email=render@thenileapp.com add . 
+          git -c user.name=nile-render -c user.email=render@thenileapp.com commit -qm "cover previews ${{ github.event.inputs.batch }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" cover-previews:cover-previews-${{ github.event.inputs.batch }}
       - name: Upload and record
         if: github.event.inputs.covers_preview != 'yes'
         run: python3 scripts/vj_upload.py /tmp/vj/results.json "${{ github.event.inputs.record_status }}"
