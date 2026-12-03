@@ -654,6 +654,30 @@ async function main() {
     try {
       const composition = await selectComposition({ serveUrl, id: ids.clip, inputProps: props, browserExecutable });
       await renderMedia({ composition, serveUrl, codec: "h264", crf: 15, x264Preset: "slow", imageFormat: "png", pixelFormat: "yuv420p", colorSpace: "bt709", outputLocation: outFile, inputProps: props, browserExecutable });
+      // Custom cover image for this clip (TikTok, Reels, Shorts).
+      const coverFile = path.join(OUT_DIR, `${name}-cover.jpg`);
+      let coverOk = false;
+      try {
+        const coverComp = await selectComposition({ serveUrl, id: ids.cover, inputProps: props, browserExecutable });
+        await renderStill({ composition: coverComp, serveUrl, output: coverFile, inputProps: props, imageFormat: "jpeg", jpegQuality: 92, browserExecutable });
+        coverOk = true;
+      } catch (e) {
+        log(`cover failed: ${job.title}`, e.message);
+      }
+      // Brian (2026-12-02): TikTok ignores custom covers on a personal account and uses the
+      // first frame, so real-video clips open on the cover image for their first 0.1 s.
+      if (coverOk && variant === "V" && process.env.COVER_FIRST_FRAME !== "0") {
+        try {
+          const withCover = outFile.replace(/\.mp4$/, "-cover0.mp4");
+          await run("ffmpeg", ["-v", "error", "-i", outFile, "-loop", "1", "-i", coverFile, "-filter_complex",
+            "[1:v]scale=1080:1920,format=yuv420p[c];[0:v][c]overlay=0:0:enable='lt(t,0.1)':shortest=1[v]",
+            "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", withCover, "-y"]);
+          await fs.rename(withCover, outFile);
+          log(`cover on first frame: ${job.title}`);
+        } catch (e) {
+          log(`cover first frame failed: ${job.title}`, e.message);
+        }
+      }
       // The social-clips bucket rejects objects over 50 MB (413), which full-screen
       // 1080x1920 real-video renders can exceed: re-encode to a bitrate that fits.
       {
@@ -667,16 +691,6 @@ async function main() {
           await fs.rename(fitted, outFile);
           log(`fitted ${job.title}: ${(size / 1048576).toFixed(0)} MB -> ${((await fs.stat(outFile)).size / 1048576).toFixed(0)} MB`);
         }
-      }
-      // Custom TikTok cover image for this clip.
-      const coverFile = path.join(OUT_DIR, `${name}-cover.jpg`);
-      let coverOk = false;
-      try {
-        const coverComp = await selectComposition({ serveUrl, id: ids.cover, inputProps: props, browserExecutable });
-        await renderStill({ composition: coverComp, serveUrl, output: coverFile, inputProps: props, imageFormat: "jpeg", jpegQuality: 92, browserExecutable });
-        coverOk = true;
-      } catch (e) {
-        log(`cover failed: ${job.title}`, e.message);
       }
       // Clipping campaigns dictate the caption word for word.
       const caption = job.caption_override ?? captionFor(job);

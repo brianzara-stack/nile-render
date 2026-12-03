@@ -3,7 +3,7 @@ name: Render video clips
 # (batches/<name>/*.enc). The run proves who it is to The Nile's vj-upload function with
 # GitHub's OIDC token (only workflow_dispatch runs of this repo's main branch are
 # accepted), which hands back the decryption key and takes the finished clips.
-# No stored secrets; nothing rendered is kept in this repo or in artifacts.
+# No stored secrets; nothing rendered is kept in this repo. covers_preview=yes keeps only the cover stills as a 3-day artifact.
 on:
   workflow_dispatch:
     inputs:
@@ -14,6 +14,10 @@ on:
         description: "status for recorded clips: rendered (posts automatically) or drafted (held)"
         default: drafted
         required: true
+      covers_preview:
+        description: "only render cover stills and keep them as a run artifact (records nothing)"
+        default: "no"
+        required: false
 permissions:
   contents: read
   id-token: write
@@ -56,9 +60,18 @@ jobs:
           MAX_JOBS: "30"
           JOBS_FILE: /tmp/vj/batches/${{ github.event.inputs.batch }}/jobs.json
           RESULTS_FILE: /tmp/vj/results.json
+          COVERS_ONLY: ${{ github.event.inputs.covers_preview == 'yes' && '1' || '0' }}
         run: |
           set -o pipefail
           mkdir -p video/out
           node scripts/clip-robot.mjs 2>&1 | grep -vE "^\s+at " | tee /tmp/vj/render.log
+      - name: Keep cover previews
+        if: github.event.inputs.covers_preview == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cover-previews
+          path: video/out/*-cover.jpg
+          retention-days: 3
       - name: Upload and record
+        if: github.event.inputs.covers_preview != 'yes'
         run: python3 scripts/vj_upload.py /tmp/vj/results.json "${{ github.event.inputs.record_status }}"

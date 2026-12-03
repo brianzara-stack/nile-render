@@ -190,18 +190,24 @@ export const RealCover: React.FC<{ data: CardData }> = ({ data }) => {
   const g = data.gradient ?? { top: "#1963E2", bottom: "#0B0B10", glow: "#1963E2" };
   const len = (data.title ?? "").length;
   if (data.videoLayout === "full") {
+    // Brian (2026-12-02): bigger title, no Nile badge, show avatar + bigger show name.
+    // Everything sits between y=240 and y=1680 so the 3:4 profile-grid crop keeps it all.
+    const avatar = avatarOf(data);
+    const titleSize = len > 48 ? 92 : len > 32 ? 106 : 120;
     return (
       <AbsoluteFill style={{ backgroundColor: "#000" }}>
-        {data.videoSrc ? <OffthreadVideo src={asset(data.videoSrc)} muted startFrom={45} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} /> : null}
-        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 900, background: "linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.55) 60%, rgba(0,0,0,0) 100%)" }} />
-        <div style={{ position: "absolute", top: 250, left: 0, right: 0, display: "flex", justifyContent: "center" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, height: 50, padding: "0 22px 0 8px", borderRadius: 25, backgroundColor: "rgba(255,255,255,0.95)", color: "#111", fontFamily: FONT, fontWeight: 800, fontSize: 26 }}>
-            <Img src={staticFile("nile-logo.png")} style={{ width: 36, height: 36 }} />
-            The Nile
-          </div>
+        {data.videoSrc ? <OffthreadVideo src={asset(data.videoSrc)} muted startFrom={(data as any).coverFrame ?? 45} style={{ position: "absolute", left: 0, top: 170, width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 1050, background: "linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.85) 30%, rgba(0,0,0,0.55) 62%, rgba(0,0,0,0) 100%)" }} />
+        <div style={{ position: "absolute", left: 0, right: 0, top: 1240, bottom: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.6) 35%, rgba(0,0,0,0.85) 100%)" }} />
+        <div style={{ position: "absolute", top: 270, left: 56, right: 56, textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: titleSize, lineHeight: 1.02, letterSpacing: -1, color: "#fff", textShadow: "0 4px 18px rgba(0,0,0,0.7)", display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{data.title}</div>
+        <div style={{ position: "absolute", top: 1450, left: 50, right: 50, display: "flex", alignItems: "center", justifyContent: "center", gap: 24 }}>
+          {avatar ? (
+            <div style={{ flex: "0 0 auto", width: 170, height: 170, borderRadius: 85, overflow: "hidden", boxShadow: "0 0 0 6px rgba(255,255,255,0.95), 0 10px 30px rgba(0,0,0,0.5)" }}>
+              <Img src={asset(avatar)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            </div>
+          ) : null}
+          <div style={{ fontFamily: FONT, fontWeight: 900, fontSize: (data.source ?? data.speaker ?? "").length > 22 ? 64 : 76, lineHeight: 1.04, color: "#fff", textShadow: "0 3px 14px rgba(0,0,0,0.8)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", minWidth: 0 }}>{data.source ?? data.speaker}</div>
         </div>
-        <div style={{ position: "absolute", top: 340, left: 70, right: 70, textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: len > 40 ? 70 : 84, lineHeight: 1.04, color: "#fff", textShadow: "0 4px 16px rgba(0,0,0,0.6)" }}>{data.title}</div>
-        <div style={{ position: "absolute", top: 1540, left: 0, right: 0, textAlign: "center", fontFamily: FONT, fontWeight: 800, fontSize: 34, color: "#fff", textShadow: "0 3px 12px rgba(0,0,0,0.7)" }}>{data.source ?? data.speaker}</div>
       </AbsoluteFill>
     );
   }

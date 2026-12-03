@@ -4,3 +4,4 @@ video/public/jobs/
 *.mp4
 *.m4a
 *.mp3
+.remotion/
