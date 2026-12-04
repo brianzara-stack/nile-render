@@ -1,0 +1,39 @@
+name: Upload reposts
+# Reels reposted with the creator's permission (recorded in ig_outreach_top). Files are committed
+# only as AES-256 ciphertext (batches/<name>/<code>.mp4.enc [+ <code>-cover.jpg.enc]); this run
+# decrypts them (key from vj-upload via GitHub OIDC) and uploads to social-clips/repost/.
+# The row in social_clips is inserted afterwards by the daily run.
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: "batch folder under batches/"
+        required: true
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decrypt and upload
+        env:
+          BATCH: ${{ github.event.inputs.batch }}
+        run: |
+          set -euo pipefail
+          tok() { curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=nile-vj" | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"])'; }
+          OIDC=$(tok); echo "::add-mask::$OIDC"
+          FOOTAGE_KEY=$(curl -sSf -H "x-gh-oidc: $OIDC" "https://xrejvtgnbalplueskgij.supabase.co/functions/v1/vj-upload?key=footage")
+          echo "::add-mask::$FOOTAGE_KEY"; export FOOTAGE_KEY
+          [[ "$BATCH" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "bad batch name"; exit 1; }
+          mkdir -p /tmp/rp
+          for f in "batches/$BATCH"/*.enc; do
+            out="/tmp/rp/$(basename "${f%.enc}")"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:FOOTAGE_KEY -in "$f" -out "$out"
+            OIDC=$(tok); echo "::add-mask::$OIDC"
+            curl -sSf --max-time 300 -X PUT -H "x-gh-oidc: $OIDC" --data-binary "@$out" \
+              "https://xrejvtgnbalplueskgij.supabase.co/functions/v1/vj-upload?path=repost/$(basename "$out")"
+            echo
+          done
