@@ -72,13 +72,13 @@ const AvatarBackdrop: React.FC<{ data: CardData; fallback: string }> = ({ data, 
 };
 
 /** Caption chunks of up to 3 words, breaking at punctuation or pauses. */
-function chunks(words: Word[]): number[][] {
+function chunks(words: Word[], max = 3): number[][] {
   const out: number[][] = [];
   let cur: number[] = [];
   words.forEach((w, i) => {
     cur.push(i);
     const next = words[i + 1];
-    if (cur.length >= 3 || /[.,!?;:]$/.test(w.text) || !next || next.start - w.end > 0.3) {
+    if (cur.length >= max || /[.,!?;:]$/.test(w.text) || !next || next.start - w.end > 0.3) {
       out.push(cur);
       cur = [];
     }
@@ -93,7 +93,7 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
   const lead = Math.round(LEAD_SECONDS * fps);
   const t = (frame - lead) / fps;
   const g = data.gradient ?? { top: "#1963E2", bottom: "#0B0B10", glow: "#1963E2" };
-  const groups = useMemo(() => chunks(data.words), [data.words]);
+  const groups = useMemo(() => chunks(data.words, data.style === "cinema" ? 5 : data.style ? 4 : 3), [data.words, data.style]);
   const outroStart = Math.round((LEAD_SECONDS + data.audioSeconds + 0.3) * fps);
   const progress = interpolate(t, [0, data.audioSeconds], [0, 1], clamp);
 
@@ -122,6 +122,64 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
         </div>
       </div>
     ) : null;
+
+  if (data.videoLayout === "full" && data.style) {
+    // A/B styles (Brian, Dec 7, 2026): plain white captions (no yellow), avatar and show name on one
+    // row, no Nile pill. "headline" = white title box on top; "split" = captions on the seam of the
+    // stacked two-shot; "cinema" = big serif captions, the title only as an opening hook.
+    const st = data.style;
+    const avatar = avatarOf(data);
+    const show = data.source ?? data.speaker;
+    const words = group.map((i) => data.words[i].text).join(" ");
+    const titleLen = (data.title ?? "").length;
+    const hookOut = interpolate(frame, [Math.round(2.6 * fps), Math.round(3.1 * fps)], [1, 0], clamp);
+    const capStyle: React.CSSProperties =
+      st === "cinema"
+        ? { fontFamily: '"Fraunces", Georgia, serif', fontWeight: 700, fontSize: chars > 26 ? 84 : chars > 16 ? 96 : 108, lineHeight: 1.08, color: "#fff", textShadow: "0 4px 24px rgba(0,0,0,0.65), 0 2px 4px rgba(0,0,0,0.5)" }
+        : { fontFamily: FONT, fontWeight: 800, fontSize: st === "split" ? (chars > 20 ? 66 : 76) : chars > 20 ? 78 : 92, lineHeight: 1.08, color: "#fff", WebkitTextStroke: "2px rgba(0,0,0,0.9)", paintOrder: "stroke fill", textShadow: "0 4px 14px rgba(0,0,0,0.6)" };
+    const capTop = st === "split" ? 960 - 110 : st === "cinema" ? 1180 : 1300;
+    return (
+      <AbsoluteFill style={{ backgroundColor: "#000" }}>
+        <Sequence from={lead}>
+          <Audio src={asset(data.audioSrc ?? "speech.wav")} />
+        </Sequence>
+        {data.videoSrc ? (
+          <Sequence from={lead}>
+            <OffthreadVideo src={asset(data.videoSrc)} muted style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+          </Sequence>
+        ) : null}
+        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: st === "headline" ? 620 : 420, background: "linear-gradient(180deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.35) 60%, rgba(0,0,0,0) 100%)" }} />
+        {st !== "split" ? <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 820, background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0.7) 100%)" }} /> : null}
+        {/* avatar + show name, one row */}
+        <div style={{ position: "absolute", top: 70, left: 60, right: 60, display: "flex", alignItems: "center", justifyContent: "center", gap: 16 }}>
+          {avatar ? (
+            <div style={{ flex: "0 0 auto", width: 76, height: 76, borderRadius: 38, overflow: "hidden", boxShadow: "0 0 0 3px rgba(255,255,255,0.95), 0 6px 18px rgba(0,0,0,0.4)" }}>
+              <Img src={asset(avatar)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            </div>
+          ) : null}
+          <div style={{ fontFamily: FONT, fontWeight: 800, fontSize: (show ?? "").length > 26 ? 34 : 40, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, textShadow: "0 2px 10px rgba(0,0,0,0.6)" }}>{show}</div>
+        </div>
+        {st === "headline" ? (
+          <div style={{ position: "absolute", top: 190, left: 50, right: 50, display: "flex", justifyContent: "center" }}>
+            <div style={{ backgroundColor: "#fff", color: "#0b0b0b", borderRadius: 18, padding: "18px 28px", textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: titleLen > 48 ? 54 : titleLen > 32 ? 62 : 70, lineHeight: 1.05, textTransform: "uppercase", letterSpacing: -0.5, boxShadow: "0 10px 30px rgba(0,0,0,0.35)", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{data.title}</div>
+          </div>
+        ) : st === "split" ? (
+          <div style={{ position: "absolute", top: 170, left: 60, right: 60, textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: titleLen > 40 ? 50 : 58, lineHeight: 1.06, color: "#fff", textShadow: "0 3px 14px rgba(0,0,0,0.75)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{data.title}</div>
+        ) : (
+          <div style={{ position: "absolute", top: 300, left: 60, right: 60, textAlign: "center", fontFamily: '"Fraunces", Georgia, serif', fontWeight: 700, fontSize: titleLen > 40 ? 76 : 90, lineHeight: 1.05, color: "#fff", opacity: hookOut, textShadow: "0 4px 24px rgba(0,0,0,0.75)" }}>{data.title}</div>
+        )}
+        {showCaps ? (
+          <div style={{ position: "absolute", left: 60, right: 60, top: capTop, height: 220, display: "flex", alignItems: "center", justifyContent: "center", opacity: interpolate(enter, [0, 1], [0.4, 1]), transform: `translateY(${(1 - enter) * 10}px)` }}>
+            <div style={{ textAlign: "center", ...capStyle }}>{words}</div>
+          </div>
+        ) : null}
+        <div style={{ position: "absolute", left: 160, right: 160, top: 1650, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.28)" }}>
+          <div style={{ width: `${progress * 100}%`, height: "100%", borderRadius: 3, backgroundColor: "#fff" }} />
+        </div>
+        <EndCard start={outroStart + 4} />
+      </AbsoluteFill>
+    );
+  }
 
   if (data.videoLayout === "full") {
     // Full screen (Nov 23, 2026): 9:16 footage fills the frame; header and captions sit on dark fades.

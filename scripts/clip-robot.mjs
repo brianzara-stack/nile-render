@@ -588,6 +588,7 @@ async function prepare(job) {
         videoSrc: videoSrc ?? undefined,
         videoLayout: job.video_layout === "full" ? "full" : undefined,
         headerRow: job.header_row ? true : undefined,
+        style: ["headline", "split", "cinema"].includes(job.style) ? job.style : undefined,
         // Cover frame: job.cover_at (seconds into the clip) if set, else 40% in, where the guest
         // is usually the one on screen (1.5 s in often showed the host asking the question).
         coverFrame: Math.max(0, Math.round(30 * (Number.isFinite(job.cover_at) ? job.cover_at : (job.trim ? (job.trim[1] - job.trim[0]) * 0.4 : 1.5)))),
@@ -644,6 +645,15 @@ async function main() {
     const ids = COMPOSITIONS[variant] ?? COMPOSITIONS.A;
     const name = `${slug(job.show_title)}--${slug(job.title ?? job.particle_clip_id)}`;
     const outFile = path.join(OUT_DIR, `${name}.mp4`);
+    if (process.env.STILLS_AT) {
+      // Preview frames of the clip itself (seconds, comma-separated), no video render.
+      const composition = await selectComposition({ serveUrl, id: ids.clip, inputProps: props, browserExecutable });
+      for (const sec of process.env.STILLS_AT.split(",").map(Number)) {
+        await renderStill({ composition, serveUrl, frame: Math.min(composition.durationInFrames - 1, Math.round(sec * 30)), output: path.join(OUT_DIR, `${props.data.style ?? "default"}--${name}-${sec}.jpg`), inputProps: props, imageFormat: "jpeg", jpegQuality: 90, browserExecutable });
+      }
+      log(`stills: ${job.title}`);
+      continue;
+    }
     if (COVERS_ONLY) {
       try {
         const coverComp = await selectComposition({ serveUrl, id: ids.cover, inputProps: props, browserExecutable });
@@ -690,7 +700,7 @@ async function main() {
           const secs = Number(props.data.audioSeconds) + 6;
           const kbps = Math.floor((MAX * 8) / 1024 / secs) - 200;
           const fitted = outFile.replace(/\.mp4$/, "-fit.mp4");
-          await run("ffmpeg", ["-v", "error", "-i", outFile, "-c:v", "libx264", "-preset", "medium", "-b:v", `${kbps}k`, "-maxrate", `${kbps}k`, "-bufsize", `${kbps * 2}k`, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", fitted, "-y"]);
+          await run("ffmpeg", ["-v", "error", "-i", outFile, "-c:v", "libx264", "-preset", "slow", "-b:v", `${kbps}k`, "-maxrate", `${kbps}k`, "-bufsize", `${kbps * 2}k`, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", fitted, "-y"]);
           await fs.rename(fitted, outFile);
           log(`fitted ${job.title}: ${(size / 1048576).toFixed(0)} MB -> ${((await fs.stat(outFile)).size / 1048576).toFixed(0)} MB`);
         }

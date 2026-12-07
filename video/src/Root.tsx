@@ -19,6 +19,8 @@ for (const w of ["600", "700"]) {
   loadFont({ family: "Oswald", url: staticFile(`fonts/oswald-latin-${w}-normal.woff2`), weight: w });
 }
 
+loadFont({ family: "Fraunces", url: staticFile("fonts/fraunces-700.ttf"), weight: "700" });
+
 type Props = { data: SpeechData; scene: SceneId };
 
 /**
