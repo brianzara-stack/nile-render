@@ -173,9 +173,6 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
             <div style={{ textAlign: "center", ...capStyle }}>{words}</div>
           </div>
         ) : null}
-        <div style={{ position: "absolute", left: 160, right: 160, top: 1650, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.28)" }}>
-          <div style={{ width: `${progress * 100}%`, height: "100%", borderRadius: 3, backgroundColor: "#fff" }} />
-        </div>
         <EndCard start={outroStart + 4} />
       </AbsoluteFill>
     );
@@ -198,9 +195,6 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
         {/* Hook (Nov 24, 2026): the title opens big for ~2 s, then settles into the header. */}
         <Header data={data} titleSize={Math.round(interpolate(frame, [Math.round(2.0 * fps), Math.round(2.5 * fps)], [(data.title ?? "").length > 34 ? 70 : 84, 46], clamp) * interpolate(spring({ frame, fps, config: { damping: 14, stiffness: 220 }, durationInFrames: 10 }), [0, 1], [0.85, 1]))} />
         {captions(1270)}
-        <div style={{ position: "absolute", left: 140, right: 140, top: 1640, height: 10, borderRadius: 5, backgroundColor: "rgba(255,255,255,0.3)" }}>
-          <div style={{ width: `${progress * 100}%`, height: "100%", borderRadius: 5, backgroundColor: YELLOW }} />
-        </div>
         {data.credit ? (
           <div style={{ position: "absolute", left: 90, right: 90, top: 1670, textAlign: "center", fontFamily: FONT, fontSize: 20, lineHeight: 1.35, color: "rgba(255,255,255,0.7)" }}>{data.credit}</div>
         ) : null}
@@ -229,10 +223,6 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
 
       {/* captions over the lower part of the footage */}
       {captions(VIDEO.top + VIDEO.size - 330)}
-
-      <div style={{ position: "absolute", left: 140, right: 140, top: VIDEO.top + VIDEO.size + 50, height: 10, borderRadius: 5, backgroundColor: "rgba(255,255,255,0.3)" }}>
-        <div style={{ width: `${progress * 100}%`, height: "100%", borderRadius: 5, backgroundColor: YELLOW }} />
-      </div>
 
       {data.credit ? (
         <div style={{ position: "absolute", left: 90, right: 90, top: VIDEO.top + VIDEO.size + 80, textAlign: "center", fontFamily: FONT, fontSize: 20, lineHeight: 1.35, color: "rgba(255,255,255,0.6)" }}>{data.credit}</div>
