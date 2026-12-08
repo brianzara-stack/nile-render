@@ -148,8 +148,6 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
             <OffthreadVideo src={asset(data.videoSrc)} muted style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           </Sequence>
         ) : null}
-        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: st === "headline" ? 620 : 420, background: "linear-gradient(180deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.35) 60%, rgba(0,0,0,0) 100%)" }} />
-        {st !== "split" ? <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 820, background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.45) 50%, rgba(0,0,0,0.7) 100%)" }} /> : null}
         {/* avatar + show name, one row */}
         <div style={{ position: "absolute", top: 70, left: 60, right: 60, display: "flex", alignItems: "center", justifyContent: "center", gap: 16 }}>
           {avatar ? (
@@ -157,14 +155,14 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
               <Img src={asset(avatar)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             </div>
           ) : null}
-          <div style={{ fontFamily: FONT, fontWeight: 800, fontSize: (show ?? "").length > 26 ? 34 : 40, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, textShadow: "0 2px 10px rgba(0,0,0,0.6)" }}>{show}</div>
+          <div style={{ fontFamily: FONT, fontWeight: 800, fontSize: (show ?? "").length > 26 ? 34 : 40, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, textShadow: "0 2px 4px rgba(0,0,0,0.7), 0 2px 16px rgba(0,0,0,0.6)" }}>{show}</div>
         </div>
         {st === "headline" ? (
           <div style={{ position: "absolute", top: 190, left: 50, right: 50, display: "flex", justifyContent: "center" }}>
             <div style={{ backgroundColor: "#fff", color: "#0b0b0b", borderRadius: 18, padding: "18px 28px", textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: titleLen > 48 ? 54 : titleLen > 32 ? 62 : 70, lineHeight: 1.05, textTransform: "uppercase", letterSpacing: -0.5, boxShadow: "0 10px 30px rgba(0,0,0,0.35)", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{data.title}</div>
           </div>
         ) : st === "split" ? (
-          <div style={{ position: "absolute", top: 170, left: 60, right: 60, textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: titleLen > 40 ? 50 : 58, lineHeight: 1.06, color: "#fff", textShadow: "0 3px 14px rgba(0,0,0,0.75)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{data.title}</div>
+          <div style={{ position: "absolute", top: 170, left: 60, right: 60, textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: titleLen > 40 ? 50 : 58, lineHeight: 1.06, color: "#fff", WebkitTextStroke: "1.5px rgba(0,0,0,0.85)", paintOrder: "stroke fill", textShadow: "0 3px 14px rgba(0,0,0,0.75)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{data.title}</div>
         ) : (
           <div style={{ position: "absolute", top: 300, left: 60, right: 60, textAlign: "center", fontFamily: '"Fraunces", Georgia, serif', fontWeight: 700, fontSize: titleLen > 40 ? 76 : 90, lineHeight: 1.05, color: "#fff", opacity: hookOut, textShadow: "0 4px 24px rgba(0,0,0,0.75)" }}>{data.title}</div>
         )}
@@ -190,8 +188,6 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
             <OffthreadVideo src={asset(data.videoSrc)} muted style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
           </Sequence>
         ) : null}
-        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 560, background: "linear-gradient(180deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.5) 55%, rgba(0,0,0,0) 100%)" }} />
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 760, background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.55) 45%, rgba(0,0,0,0.8) 100%)" }} />
         {/* Hook (Nov 24, 2026): the title opens big for ~2 s, then settles into the header. */}
         <Header data={data} titleSize={Math.round(interpolate(frame, [Math.round(2.0 * fps), Math.round(2.5 * fps)], [(data.title ?? "").length > 34 ? 70 : 84, 46], clamp) * interpolate(spring({ frame, fps, config: { damping: 14, stiffness: 220 }, durationInFrames: 10 }), [0, 1], [0.85, 1]))} />
         {captions(1270)}
