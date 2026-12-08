@@ -684,7 +684,7 @@ async function main() {
           const withCover = outFile.replace(/\.mp4$/, "-cover0.mp4");
           await run("ffmpeg", ["-v", "error", "-i", outFile, "-loop", "1", "-i", coverFile, "-filter_complex",
             "[1:v]scale=1080:1920,format=yuv420p[c];[0:v][c]overlay=0:0:enable='lt(t,0.1)':shortest=1[v]",
-            "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", withCover, "-y"]);
+            "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", withCover, "-y"]);
           await fs.rename(withCover, outFile);
           log(`cover on first frame: ${job.title}`);
         } catch (e) {
