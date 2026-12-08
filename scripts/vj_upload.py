@@ -29,7 +29,16 @@ for r in res:
     try:
         obj = f"{slug(r['show_title'])}/{key(r['particle_clip_id'])}.mp4"
         r["video_path"] = obj
-        r["video_url"] = json.loads(curl("-X", "PUT", "--data-binary", "@" + r["file"], f"{FN}?path={obj}"))["url"]
+        if os.path.getsize(r["file"]) > 40 * 1024 * 1024:
+            # big file: signed upload URL straight to storage (bucket allows 200 MB since Dec 7, 2026)
+            sg = json.loads(curl(f"{FN}?sign={obj}"))
+            up = subprocess.run(["curl", "-sS", "--max-time", "900", "-X", "PUT", "-H", "Content-Type: video/mp4", "-H", "x-upsert: true",
+                                 "--data-binary", "@" + r["file"], sg["signedUrl"], "-w", "\n%{http_code}"], capture_output=True, text=True)
+            if up.stdout.rsplit("\n", 1)[-1] != "200":
+                raise RuntimeError(f"signed upload: {up.stdout[-300:]} {up.stderr[-200:]}")
+            r["video_url"] = sg["url"]
+        else:
+            r["video_url"] = json.loads(curl("-X", "PUT", "--data-binary", "@" + r["file"], f"{FN}?path={obj}"))["url"]
         cov = r["file"].replace(".mp4", "-cover.jpg")
         if os.path.exists(cov):
             r["cover_url"] = json.loads(curl("-X", "PUT", "--data-binary", "@" + cov, f"{FN}?path={obj[:-4]}-cover.jpg"))["url"]

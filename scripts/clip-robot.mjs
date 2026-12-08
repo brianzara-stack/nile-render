@@ -498,7 +498,7 @@ async function prepare(job) {
     // video_layout "full": footage already cropped to 9:16, kept at 1080x1920 and near-lossless.
     const full = job.video_layout === "full";
     const vf = full ? "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,fps=30,setsar=1" : "scale=-2:1080:flags=lanczos,fps=30";
-    await run("ffmpeg", ["-v", "error", ...(trimStart ? ["-ss", trimStart.toFixed(2)] : []), "-i", job.video_file, "-an", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", full ? "14" : "20", "-pix_fmt", "yuv420p", path.join(dir, "source.mp4"), "-y"]);
+    await run("ffmpeg", ["-v", "error", ...(trimStart ? ["-ss", trimStart.toFixed(2)] : []), "-i", job.video_file, "-an", "-vf", vf, "-c:v", "libx264", "-preset", full ? "medium" : "veryfast", "-crf", full ? "11" : "20", "-pix_fmt", "yuv420p", path.join(dir, "source.mp4"), "-y"]);
     videoSrc = `jobs/${fileKey(job.particle_clip_id)}/source.mp4`;
   } else {
     videoSrc = await realVideo(job, dir, audio, Number(job.duration_seconds) || 120);
@@ -666,7 +666,7 @@ async function main() {
     }
     try {
       const composition = await selectComposition({ serveUrl, id: ids.clip, inputProps: props, browserExecutable });
-      await renderMedia({ composition, serveUrl, codec: "h264", crf: 15, x264Preset: "slow", imageFormat: "png", pixelFormat: "yuv420p", colorSpace: "bt709", outputLocation: outFile, inputProps: props, browserExecutable });
+      await renderMedia({ composition, serveUrl, codec: "h264", crf: 14, x264Preset: "slow", encodingMaxRate: "20M", encodingBufferSize: "40M", audioBitrate: "192k", imageFormat: "png", pixelFormat: "yuv420p", colorSpace: "bt709", outputLocation: outFile, inputProps: props, browserExecutable });
       // Custom cover image for this clip (TikTok, Reels, Shorts).
       const coverFile = path.join(OUT_DIR, `${name}-cover.jpg`);
       let coverOk = false;
@@ -684,17 +684,17 @@ async function main() {
           const withCover = outFile.replace(/\.mp4$/, "-cover0.mp4");
           await run("ffmpeg", ["-v", "error", "-i", outFile, "-loop", "1", "-i", coverFile, "-filter_complex",
             "[1:v]scale=1080:1920,format=yuv420p[c];[0:v][c]overlay=0:0:enable='lt(t,0.1)':shortest=1[v]",
-            "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", withCover, "-y"]);
+            "-map", "[v]", "-map", "0:a?", "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-maxrate", "20M", "-bufsize", "40M", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", withCover, "-y"]);
           await fs.rename(withCover, outFile);
           log(`cover on first frame: ${job.title}`);
         } catch (e) {
           log(`cover first frame failed: ${job.title}`, e.message);
         }
       }
-      // The social-clips bucket rejects objects over 50 MB (413), which full-screen
+      // The social-clips bucket rejects objects over 200 MB (413), which full-screen
       // 1080x1920 real-video renders can exceed: re-encode to a bitrate that fits.
       {
-        const MAX = 47 * 1024 * 1024;
+        const MAX = 190 * 1024 * 1024; // bucket limit raised to 200 MB (Dec 7, 2026)
         const size = (await fs.stat(outFile)).size;
         if (size > MAX) {
           const secs = Number(props.data.audioSeconds) + 6;
