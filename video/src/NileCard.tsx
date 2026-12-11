@@ -70,7 +70,9 @@ export type CardData = SpeechData & {
   /** Format V layout: "full" = 9:16 footage filling the frame; default = centred square. */
   videoLayout?: "full";
   /** A/B styles for full-layout clips (Brian, Dec 7, 2026): headline box, split screen, cinematic serif. */
-  style?: "headline" | "split" | "cinema";
+  style?: "headline" | "split" | "cinema" | "wide";
+  question?: string;
+  hideCaps?: boolean;
   /** Header with the avatar and show name on one row (job.header_row). */
   headerRow?: boolean;
   /** Attribution for openly licensed footage, shown small under the video. */

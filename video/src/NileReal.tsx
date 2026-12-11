@@ -123,6 +123,51 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
       </div>
     ) : null;
 
+  if (data.videoLayout === "full" && data.style === "wide") {
+    // "wide" (Brian, Dec 11, 2026): like Rabbi Manis Friedman's own reels. No zoom/crop: the 16:9
+    // footage sits full-width in the middle with rounded corners on black, a question hook in
+    // italic on top, show row above it, and sentence-case captions under the video.
+    const avatar = avatarOf(data);
+    const show = data.source ?? data.speaker;
+    const q = data.question ?? data.title ?? "";
+    const words = group.map((i) => data.words[i].text).join(" ");
+    const VW = 1080, VH = 608, VT = 700;
+    return (
+      <AbsoluteFill style={{ backgroundColor: "#000" }}>
+        <Sequence from={lead}>
+          <Audio src={asset(data.audioSrc ?? "speech.wav")} />
+        </Sequence>
+        <div style={{ position: "absolute", top: 230, left: 60, right: 60, display: "flex", alignItems: "center", justifyContent: "center", gap: 16 }}>
+          {avatar ? (
+            <div style={{ flex: "0 0 auto", width: 64, height: 64, borderRadius: 32, overflow: "hidden", boxShadow: "0 0 0 2px rgba(255,255,255,0.9)" }}>
+              <Img src={asset(avatar)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            </div>
+          ) : null}
+          <div style={{ fontFamily: FONT, fontWeight: 700, fontSize: 34, color: "rgba(255,255,255,0.85)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{show}</div>
+        </div>
+        <div style={{ position: "absolute", top: 340, left: 70, right: 70, height: 330, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <div style={{ textAlign: "center", fontFamily: FONT, fontStyle: "italic", fontWeight: 600, fontSize: q.length > 90 ? 52 : q.length > 60 ? 58 : 66, lineHeight: 1.2, color: "#fff" }}>{q}</div>
+        </div>
+        <div style={{ position: "absolute", top: VT, left: 0, width: VW, height: VH, borderRadius: 36, overflow: "hidden", backgroundColor: "#111" }}>
+          {data.videoSrc ? (
+            <Sequence from={lead}>
+              <OffthreadVideo src={asset(data.videoSrc)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            </Sequence>
+          ) : null}
+        </div>
+        {showCaps && !data.hideCaps ? (
+          <div style={{ position: "absolute", left: 80, right: 80, top: VT + VH + 50, height: 230, display: "flex", alignItems: "flex-start", justifyContent: "center", opacity: interpolate(enter, [0, 1], [0.5, 1]) }}>
+            <div style={{ textAlign: "center", fontFamily: FONT, fontWeight: 800, fontSize: chars > 26 ? 58 : 66, lineHeight: 1.15, color: "#fff" }}>{words}</div>
+          </div>
+        ) : null}
+        {data.credit ? (
+          <div style={{ position: "absolute", left: 90, right: 90, top: VT + VH + (data.hideCaps ? 60 : 300), textAlign: "center", fontFamily: FONT, fontSize: 30, lineHeight: 1.35, color: "rgba(255,255,255,0.7)" }}>{data.credit}</div>
+        ) : null}
+        <EndCard start={outroStart + 4} />
+      </AbsoluteFill>
+    );
+  }
+
   if (data.videoLayout === "full" && data.style) {
     // A/B styles (Brian, Dec 7, 2026): plain white captions (no yellow), avatar and show name on one
     // row, no Nile pill. "headline" = white title box on top; "split" = captions on the seam of the

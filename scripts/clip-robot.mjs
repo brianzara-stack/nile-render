@@ -588,7 +588,9 @@ async function prepare(job) {
         videoSrc: videoSrc ?? undefined,
         videoLayout: job.video_layout === "full" ? "full" : undefined,
         headerRow: job.header_row ? true : undefined,
-        style: ["headline", "split", "cinema"].includes(job.style) ? job.style : undefined,
+        style: ["headline", "split", "cinema", "wide"].includes(job.style) ? job.style : undefined,
+        question: job.question ?? undefined,
+        hideCaps: job.hide_captions ? true : undefined,
         // Cover frame: job.cover_at (seconds into the clip) if set, else 40% in, where the guest
         // is usually the one on screen (1.5 s in often showed the host asking the question).
         coverFrame: Math.max(0, Math.round(30 * (Number.isFinite(job.cover_at) ? job.cover_at : (job.trim ? (job.trim[1] - job.trim[0]) * 0.4 : 1.5)))),
