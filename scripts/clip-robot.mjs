@@ -497,7 +497,7 @@ async function prepare(job) {
     // Footage already cut to the clip (e.g. a public-domain speech).
     // video_layout "full": footage already cropped to 9:16, kept at 1080x1920 and near-lossless.
     const full = job.video_layout === "full";
-    const vf = full ? "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,fps=30,setsar=1" : "scale=-2:1080:flags=lanczos,fps=30";
+    const vf = job.style === "wide" ? "scale=1080:-2:flags=lanczos,fps=30,setsar=1" : full ? "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920,fps=30,setsar=1" : "scale=-2:1080:flags=lanczos,fps=30";
     await run("ffmpeg", ["-v", "error", ...(trimStart ? ["-ss", trimStart.toFixed(2)] : []), "-i", job.video_file, "-an", "-vf", vf, "-c:v", "libx264", "-preset", full ? "medium" : "veryfast", "-crf", full ? "11" : "20", "-pix_fmt", "yuv420p", path.join(dir, "source.mp4"), "-y"]);
     videoSrc = `jobs/${fileKey(job.particle_clip_id)}/source.mp4`;
   } else {
