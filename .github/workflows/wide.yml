@@ -1,0 +1,36 @@
+name: Upload wide posts
+# Full-width (16:9) feed videos rendered on the Nile footage machine. Files are committed only as
+# AES-256 ciphertext (batches/<name>/*.enc) and recorded as social_clips rows (variant W) via vj-upload.
+on:
+  workflow_dispatch:
+    inputs:
+      batch:
+        description: "batch folder under batches/"
+        required: true
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  wide:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decrypt the batch
+        env:
+          BATCH: ${{ github.event.inputs.batch }}
+        run: |
+          set -euo pipefail
+          OIDC=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=nile-vj" | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"])')
+          echo "::add-mask::$OIDC"
+          FOOTAGE_KEY=$(curl -sSf -H "x-gh-oidc: $OIDC" "https://xrejvtgnbalplueskgij.supabase.co/functions/v1/vj-upload?key=footage")
+          echo "::add-mask::$FOOTAGE_KEY"
+          export FOOTAGE_KEY
+          [[ "$BATCH" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "bad batch name"; exit 1; }
+          dst="/tmp/wide/$BATCH"; mkdir -p "$dst"
+          for f in "batches/$BATCH"/*.enc; do
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:FOOTAGE_KEY -in "$f" -out "$dst/$(basename "${f%.enc}")"
+          done
+          cd "$dst" && python3 -c "import json;r=json.load(open('results.json'));[x.__setitem__('file','$dst/'+x['file']) for x in r];json.dump(r,open('results.json','w'))"
+      - name: Upload and record
+        run: python3 scripts/vj_upload.py "/tmp/wide/${{ github.event.inputs.batch }}/results.json" rendered
