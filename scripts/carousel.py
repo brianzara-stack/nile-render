@@ -102,7 +102,11 @@ if __name__ == "__main__":
     bad = 0
     for job in json.load(open(os.path.join(src, "jobs.json"))):
         try:
-            paths = render(job, src, out)
+            if job.get("style") == "brand":
+                sys.path.insert(0, HERE); import brand_carousel
+                paths = brand_carousel.render_brand(job, src, out); job.setdefault("celeb", job.get("name", ""))
+            else:
+                paths = render(job, src, out)
             if batch:
                 sys.path.insert(0, HERE)
                 for p in paths:
