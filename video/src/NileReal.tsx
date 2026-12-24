@@ -182,7 +182,7 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
       st === "cinema"
         ? { fontFamily: '"Fraunces", Georgia, serif', fontWeight: 700, fontSize: chars > 26 ? 84 : chars > 16 ? 96 : 108, lineHeight: 1.08, color: "#fff", textShadow: "0 4px 24px rgba(0,0,0,0.65), 0 2px 4px rgba(0,0,0,0.5)" }
         : { fontFamily: FONT, fontWeight: 800, fontSize: st === "split" ? (chars > 20 ? 66 : 76) : chars > 20 ? 78 : 92, lineHeight: 1.08, color: "#fff", WebkitTextStroke: "2px rgba(0,0,0,0.9)", paintOrder: "stroke fill", textShadow: "0 4px 14px rgba(0,0,0,0.6)" };
-    const capTop = st === "split" ? 960 - 110 : st === "cinema" ? 1180 : 1300;
+    const capTop = st === "split" ? 960 - 110 : st === "cinema" ? 1180 : st === "lower" ? 890 : 1300;
     return (
       <AbsoluteFill style={{ backgroundColor: "#000" }}>
         <Sequence from={lead}>
@@ -202,7 +202,19 @@ export const RealClip: React.FC<{ data: CardData }> = ({ data }) => {
           ) : null}
           <div style={{ fontFamily: FONT, fontWeight: 800, fontSize: (show ?? "").length > 26 ? 34 : 40, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, textShadow: "0 2px 4px rgba(0,0,0,0.7), 0 2px 16px rgba(0,0,0,0.6)" }}>{show}</div>
         </div>
-        {st === "headline" ? (
+        {st === "lower" ? (
+          // "lower" (Brian, Dec 24, 2026): option 4b. Nile logo top-left, title as a lower-third with a
+          // bar in the logo's colours, soft top and bottom fades.
+          <>
+            <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 16%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.7) 100%)" }} />
+            <Img src={staticFile("nile-logo.png")} style={{ position: "absolute", top: 70, left: 50, width: 70, height: 70 }} />
+            <div style={{ position: "absolute", left: 58, top: 1320, width: 12, height: 190, borderRadius: 6, background: "linear-gradient(180deg, #34A853 0%, #1963E2 33%, #8A46C8 66%, #F07832 100%)" }} />
+            <div style={{ position: "absolute", left: 95, right: 60, top: 1320, height: 190, display: "flex", alignItems: "center", fontFamily: FONT, fontWeight: 900, fontSize: titleLen > 40 ? 56 : 64, lineHeight: 1.06, color: "#fff", textTransform: "uppercase", textShadow: "0 3px 14px rgba(0,0,0,0.6)" }}>
+              <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{data.title}</span>
+            </div>
+            <div style={{ position: "absolute", left: 95, right: 60, top: 1515, fontFamily: FONT, fontWeight: 700, fontSize: 34, color: "rgba(255,255,255,0.8)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textShadow: "0 2px 8px rgba(0,0,0,0.6)" }}>{show}  ·  on The Nile</div>
+          </>
+        ) : st === "headline" ? (
           <div style={{ position: "absolute", top: 190, left: 50, right: 50, display: "flex", justifyContent: "center" }}>
             <div style={{ backgroundColor: "#fff", color: "#0b0b0b", borderRadius: 18, padding: "18px 28px", textAlign: "center", fontFamily: FONT, fontWeight: 900, fontSize: titleLen > 48 ? 54 : titleLen > 32 ? 62 : 70, lineHeight: 1.05, textTransform: "uppercase", letterSpacing: -0.5, boxShadow: "0 10px 30px rgba(0,0,0,0.35)", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{data.title}</div>
           </div>
