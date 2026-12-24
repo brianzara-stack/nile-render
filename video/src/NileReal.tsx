@@ -295,6 +295,30 @@ export const RealCover: React.FC<{ data: CardData }> = ({ data }) => {
     // Everything sits between y=240 and y=1680 so the 3:4 profile-grid crop keeps it all.
     const avatar = avatarOf(data);
     const titleSize = len > 48 ? 92 : len > 32 ? 106 : 120;
+    if (data.style === "lower") {
+      // Option 4b cover: Nile logo top-left, title lower-left with the rainbow bar, show row under it.
+      // All inside y=240..1680 so the 3:4 grid crop keeps it.
+      const ts = len > 40 ? 100 : 116;
+      return (
+        <AbsoluteFill style={{ backgroundColor: "#000" }}>
+          {data.videoSrc ? <OffthreadVideo src={asset(data.videoSrc)} muted startFrom={(data as any).coverFrame ?? 45} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+          <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 20%, rgba(0,0,0,0) 40%, rgba(0,0,0,0.78) 100%)" }} />
+          <Img src={staticFile("nile-logo.png")} style={{ position: "absolute", top: 270, left: 70, width: 120, height: 120 }} />
+          <div style={{ position: "absolute", left: 70, top: 1060, width: 18, height: 430, borderRadius: 9, background: "linear-gradient(180deg, #34A853 0%, #1963E2 33%, #8A46C8 66%, #F07832 100%)" }} />
+          <div style={{ position: "absolute", left: 125, right: 60, top: 1060, height: 430, display: "flex", alignItems: "center", fontFamily: FONT, fontWeight: 900, fontSize: ts, lineHeight: 1.04, color: "#fff", textTransform: "uppercase", textShadow: "0 4px 18px rgba(0,0,0,0.7)" }}>
+            <span style={{ display: "-webkit-box", WebkitLineClamp: 4, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{data.title}</span>
+          </div>
+          <div style={{ position: "absolute", left: 125, right: 60, top: 1530, display: "flex", alignItems: "center", gap: 22 }}>
+            {avatar ? (
+              <div style={{ flex: "0 0 auto", width: 110, height: 110, borderRadius: 55, overflow: "hidden", boxShadow: "0 0 0 5px rgba(255,255,255,0.95)" }}>
+                <Img src={asset(avatar)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              </div>
+            ) : null}
+            <div style={{ fontFamily: FONT, fontWeight: 800, fontSize: 52, color: "rgba(255,255,255,0.92)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0, textShadow: "0 3px 12px rgba(0,0,0,0.8)" }}>{data.source ?? data.speaker}</div>
+          </div>
+        </AbsoluteFill>
+      );
+    }
     return (
       <AbsoluteFill style={{ backgroundColor: "#000" }}>
         {data.videoSrc ? <OffthreadVideo src={asset(data.videoSrc)} muted startFrom={(data as any).coverFrame ?? 45} style={{ position: "absolute", left: 0, top: 170, width: "100%", height: "100%", objectFit: "cover" }} /> : null}
